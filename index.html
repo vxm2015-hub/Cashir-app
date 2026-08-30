@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#14120E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>كاشير المحل</title>
+<link rel="manifest" href="manifest.json">
+<script>
+  (function(){
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.register('sw.js').catch(function(e){ console.log('sw register failed', e); });
+    }
+  })();
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&family=Changa:wght@500;700;800&family=Cairo:wght@400;600;800&family=Almarai:wght@400;700;800&family=El+Messiri:wght@500;700&family=Reem+Kufi:wght@500;700&family=Lalezar&family=Aref+Ruqaa:wght@500;700&family=Markazi+Text:wght@500;700&family=Mada:wght@400;600;800&family=Alexandria:wght@400;600;800&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Noto+Kufi+Arabic:wght@500;700&family=Rakkas&family=Harmattan:wght@700&family=Vazirmatn:wght@500;700&display=swap');
+
+  :root{
+    --bg: #14120E;
+    --surface: #1E1B15;
+    --surface-2: #262219;
+    --line: #3A3327;
+    --gold: #C7943F;
+    --accent2: #A63D40;
+    --diamond: #7FB3C9;
+    --silver: #B9B4A6;
+    --text: #F2ECDD;
+    --muted: #A79C86;
+    --good: #6E9B72;
+    --bad: #B4524F;
+    --font-display: 'Changa';
+    --font-body: 'Tajawal';
+    --radius-card: 14px;
+    --radius-btn: 9px;
+    --radius-pill: 20px;
+    --header-bg: var(--surface);
+  }
+  *{box-sizing:border-box;}
+  body{ margin:0; background:var(--bg); color:var(--text); font-family:var(--font-body),'Tajawal',sans-serif; min-height:100vh; transition:background .25s ease, color .25s ease; }
+  h1,h2,h3,.display{ font-family:var(--font-display),'Changa',sans-serif; }
+
+  .stripe{ height:6px; width:100%;
+    background: repeating-linear-gradient(135deg, var(--gold) 0 14px, var(--accent2) 14px 20px, var(--surface-2) 20px 34px); }
+
+  header{ padding:18px 16px 14px; background:var(--header-bg); border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  header[data-align="center"]{ flex-direction:column; justify-content:center; text-align:center; }
+  header[data-align="center"] .who{ text-align:center; }
+  header h1{ margin:0; font-size:20px; font-weight:800; color:var(--gold); }
+  header p{ margin:4px 0 0; font-size:12.5px; color:var(--muted); }
+  .who{ text-align:left; font-size:11.5px; color:var(--muted); white-space:nowrap; }
+  .who b{ color:var(--gold); display:block; font-size:13px; }
+  .logout{ background:transparent; border:1px solid var(--line); color:var(--muted); border-radius:8px; padding:5px 10px; font-size:11.5px; cursor:pointer; margin-top:4px; }
+
+  nav{ display:flex; overflow-x:auto; gap:6px; padding:10px 12px; background:var(--surface);
+    border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  nav button{ flex:none; background:transparent; border:1px solid var(--line); color:var(--muted);
+    padding:8px 14px; border-radius:var(--radius-pill); font-family:var(--font-body),'Tajawal'; font-weight:700; font-size:13px;
+    cursor:pointer; white-space:nowrap; }
+  nav button.active{ background:var(--gold); color:#221A0E; border-color:var(--gold); }
+
+  main{ padding:16px; max-width:760px; margin:0 auto; }
+  .card{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-card); padding:16px; margin-bottom:14px; }
+  .card h2{ font-size:16px; margin:0 0 10px; color:var(--gold); }
+  .row{ display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .grid3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  .stat{ background:var(--surface-2); border-radius:10px; padding:12px; text-align:center; }
+  .stat .num{ font-family:'Changa'; font-size:22px; font-weight:800; color:var(--gold); }
+  .stat .lbl{ font-size:11px; color:var(--muted); margin-top:2px; }
+
+  table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  th,td{ padding:8px 6px; text-align:right; border-bottom:1px solid var(--line); }
+  th{ color:var(--muted); font-weight:700; font-size:11.5px; }
+  tr:last-child td{ border-bottom:none; }
+
+  .pill{ display:inline-block; padding:2px 9px; border-radius:20px; font-size:11px; font-weight:700; }
+  .pill.ok{ background:rgba(110,155,114,.18); color:var(--good); }
+  .pill.no{ background:rgba(180,82,79,.18); color:var(--bad); }
+  .pill.wait{ background:rgba(199,148,63,.18); color:var(--gold); }
+  .pill.silver{ background:rgba(185,180,166,.18); color:var(--silver); }
+  .pill.golds{ background:rgba(199,148,63,.22); color:var(--gold); }
+  .pill.diamond{ background:rgba(127,179,201,.2); color:var(--diamond); }
+
+  input,select,textarea{ width:100%; background:var(--surface-2); border:1px solid var(--line); color:var(--text);
+    border-radius:calc(var(--radius-btn) - 1px); padding:9px 10px; font-family:var(--font-body),'Tajawal'; font-size:13.5px; margin-bottom:8px; }
+  textarea{ min-height:70px; resize:vertical; }
+  label{ font-size:12px; color:var(--muted); display:block; margin-bottom:4px; }
+  button.btn{ background:var(--gold); color:#221A0E; border:none; border-radius:var(--radius-btn);
+    padding:10px 16px; font-weight:800; font-size:13.5px; cursor:pointer; width:100%; font-family:var(--font-body),'Tajawal'; }
+  button.btn.secondary{ background:transparent; border:1px solid var(--gold); color:var(--gold); }
+  button.btn.danger{ background:transparent; border:1px solid var(--bad); color:var(--bad); }
+  button.btn.small{ padding:6px 10px; font-size:11.5px; width:auto; }
+  button.btn.diamond{ background:var(--diamond); color:#0E2530; }
+
+  .offer-box{ border:1px dashed var(--gold); border-radius:10px; padding:12px; margin-top:10px; background:rgba(199,148,63,.06); }
+  .note{ border-radius:10px; padding:10px 12px; margin-top:10px; background:rgba(127,179,201,.08); border:1px solid rgba(127,179,201,.35); font-size:12px; color:var(--diamond); }
+  .muted{ color:var(--muted); font-size:12.5px; }
+
+  .tierhead{ display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+  .dot{ width:10px; height:10px; border-radius:50%; }
+  .empty{ text-align:center; padding:24px 10px; color:var(--muted); font-size:13px; }
+  footer{ text-align:center; padding:20px; color:var(--muted); font-size:11.5px; }
+  .tabs-sub{ display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap; }
+  .tabs-sub button{ background:var(--surface-2); border:1px solid var(--line); color:var(--muted); padding:6px 12px; border-radius:14px; font-size:12px; cursor:pointer; }
+  .tabs-sub button.on{ background:var(--gold); color:#221A0E; border-color:var(--gold); }
+
+  /* Login screen */
+  .login-wrap{ min-height:80vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .login-card{ background:var(--surface); border:1px solid var(--line); border-radius:calc(var(--radius-card) + 2px); padding:26px 22px; width:100%; max-width:340px; }
+  .login-card h2{ text-align:center; color:var(--gold); font-size:19px; margin:0 0 6px; }
+  .login-card p{ text-align:center; color:var(--muted); font-size:12.5px; margin:0 0 18px; }
+  .role-toggle{ display:flex; gap:8px; margin-bottom:16px; }
+  .role-toggle button{ flex:1; background:var(--surface-2); border:1px solid var(--line); color:var(--muted); padding:10px; border-radius:10px; font-weight:700; font-size:13px; cursor:pointer; }
+  .role-toggle button.on{ background:var(--gold); color:#221A0E; border-color:var(--gold); }
+  .login-error{ color:var(--bad); font-size:12.5px; text-align:center; margin-top:6px; min-height:16px; }
+
+  /* Theme picker */
+  .theme-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px; }
+  .theme-swatch{ border-radius:12px; padding:10px; cursor:pointer; text-align:right; border:2px solid transparent;
+    display:flex; flex-direction:column; gap:6px; }
+  .theme-swatch .tsw-bar{ display:flex; gap:4px; height:18px; border-radius:6px; overflow:hidden; }
+  .theme-swatch .tsw-bar span{ flex:1; display:block; }
+  .theme-swatch .tsw-name{ font-size:12.5px; font-weight:700; }
+  .theme-swatch.active{ border-color:var(--gold); box-shadow:0 0 0 1px var(--gold); }
+  .theme-cat{ font-size:11.5px; color:var(--muted); margin:14px 0 6px; font-weight:700; }
+
+  .install-btn{ background:transparent; border:1px solid var(--gold); color:var(--gold); border-radius:var(--radius-btn);
+    padding:6px 12px; font-size:11.5px; font-weight:700; cursor:pointer; margin-top:4px; width:auto; }
+</style>
+</head>
+<body>
+
+<div class="stripe"></div>
+<div id="app"></div>
+
+<script>
+/* ====== ربط المزامنة عبر الإنترنت (اختياري) ======
+   لو تبي نفس البيانات تتزامن بين هذا الجهاز وجهاز الكاشير تلقائياً:
+   1) أنشئ مشروع Firebase مجاني (5 دقائق، بدون بطاقة بنكية)
+   2) فعّل خدمة Firestore داخل المشروع
+   3) الصق بيانات المشروع (firebaseConfig) بدل null تحت مباشرة، في هذا الملف وملف الكاشير بنفس القيمة
+   لو تركتها null، البرنامج يشتغل محلياً على هذا الجهاز فقط. */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDq7-CRC2F6JO94MSpAiTUb3PvG8Ujk3Yw",
+  authDomain: "barbershop-app-6f846.firebaseapp.com",
+  projectId: "barbershop-app-6f846",
+  storageBucket: "barbershop-app-6f846.firebasestorage.app",
+  messagingSenderId: "403254025560",
+  appId: "1:403254025560:web:501e9efb9bb82324dad92d"
+};
+const DEVICE_MODE = 'cashier'; // هذا الملف = جهاز الكاشير فقط (بدون دخول مالك إطلاقاً)
+
+const OWNER_TABS = [
+  {id:'dashboard', label:'لوحة اليوم'},
+  {id:'pos', label:'الكاشير'},
+  {id:'appointments', label:'الحجوزات'},
+  {id:'customers', label:'العملاء والبطاقات'},
+  {id:'tiers', label:'مستويات البطاقة'},
+  {id:'barbers_perf', label:'أداء الحلاقين'},
+  {id:'finance', label:'الحسابات'},
+  {id:'offers', label:'مركز العروض'},
+  {id:'barbers', label:'جدول الحلاقين'},
+  {id:'settings', label:'الإعدادات'},
+];
+const BARBER_TABS = [
+  {id:'my_today', label:'حجوزاتي اليوم'},
+  {id:'my_pos', label:'تسجيل زبون'},
+];
+// الخدمات والأسعار أصبحت داخل state.services — قابلة للتعديل من الإعدادات (راجع defaultState)
+
+let state = null;
+let session = { role:null, barberId:null }; // session-only, resets on reload — must log in each time
+let active = null;
+let offersSub = 'slow';
+let loginRole = 'owner';
+let loginBarberId = null;
+
+/* ---------- الثيمات: كل ثيم يغيّر الألوان + الخطوط + شكل الزوايا + رأس الصفحة معاً ---------- */
+function T(id,name,o){
+  return Object.assign({ id, name,
+    bg:'#14120E', surface:'#1E1B15', surface2:'#262219', line:'#3A3327',
+    gold:'#C7943F', accent2:'#A63D40', silver:'#B9B4A6', diamond:'#7FB3C9',
+    good:'#6E9B72', bad:'#B4524F', text:'#F2ECDD', muted:'#A79C86',
+    fontDisplay:'Changa', fontBody:'Tajawal',
+    radiusCard:'14px', radiusBtn:'9px', radiusPill:'20px', headerBg:null, layout:'classic'
+  }, o);
+}
+const THEMES = [
+  T('gold_classic','ذهبي كلاسيكي',{layout:'classic'}),
+  T('emerald_calm','زمردي هادئ',{bg:'#0F1712',surface:'#16211A',surface2:'#1D2C22',line:'#2E4536',gold:'#4E9A6E',accent2:'#2F6B49',text:'#EAF3EC',muted:'#8FAE9B',layout:'classic'}),
+  T('sapphire_blue','أزرق سماوي داكن',{bg:'#0B1420',surface:'#101E30',surface2:'#152740',line:'#233A57',gold:'#4E86C7',accent2:'#274C7A',text:'#EAF1FB',muted:'#8DA3C2',layout:'classic'}),
+  T('copper_warm','نحاسي دافئ',{bg:'#1B120C',surface:'#241811',surface2:'#2E1E15',line:'#4A3323',gold:'#B5622E',accent2:'#7A3F1E',text:'#F5E9DE',muted:'#B99A85',layout:'classic'}),
+  T('rose_modern','وردي عصري',{bg:'#1A0F16',surface:'#24141D',surface2:'#2E1A25',line:'#4A2A3B',gold:'#B85C8A',accent2:'#7A3A5A',text:'#F6E9EF',muted:'#B891A0',fontDisplay:'El Messiri',fontBody:'Cairo',layout:'centered'}),
+  T('royal_purple','بنفسجي ملكي',{bg:'#140F1E',surface:'#1D1729',surface2:'#261E36',line:'#3D3157',gold:'#8A63C9',accent2:'#5B3F91',text:'#F0EAFA',muted:'#A395BE',fontDisplay:'Reem Kufi',fontBody:'Tajawal',radiusCard:'16px',headerBg:'linear-gradient(135deg,#1D1729,#261E36)',layout:'luxury'}),
+  T('maroon_classic','خمري كلاسيك',{bg:'#170B0C',surface:'#211112',surface2:'#2B1719',line:'#452226',gold:'#A6474B',accent2:'#6E2B2E',text:'#F5E7E7',muted:'#B99999',layout:'classic'}),
+  T('charcoal_pro','رصاصي احترافي',{bg:'#111213',surface:'#191A1C',surface2:'#212325',line:'#33363A',gold:'#8B93A0',accent2:'#565C66',text:'#EEF0F2',muted:'#9AA1AB',fontDisplay:'IBM Plex Sans Arabic',fontBody:'IBM Plex Sans Arabic',radiusCard:'6px',radiusBtn:'6px',radiusPill:'8px',layout:'compact'}),
+  T('petrol_elegant','بترولي أنيق',{bg:'#0C1615',surface:'#12211F',surface2:'#182B29',line:'#274441',gold:'#3F9E93',accent2:'#276F66',text:'#E7F5F2',muted:'#8FB3AC',layout:'classic'}),
+  T('gold_rose','ذهبي وردي (روز غولد)',{bg:'#180F10',surface:'#221618',surface2:'#2C1C1F',line:'#472C30',gold:'#D98E7A',accent2:'#B5624B',text:'#F7ECEA',muted:'#C0A19B',fontDisplay:'Rakkas',fontBody:'Tajawal',radiusPill:'26px',headerBg:'linear-gradient(120deg,#2C1C1F,#221618)',layout:'luxury'}),
+  T('desert_beige','بيج صحراوي فاتح',{bg:'#F3ECDD',surface:'#FFFFFF',surface2:'#F7F1E4',line:'#E3D8C0',gold:'#B5842E',accent2:'#8A5A22',text:'#3A2E1C',muted:'#8A7C60',good:'#4E8452',bad:'#A6423F',fontDisplay:'Mada',fontBody:'Mada',layout:'centered'}),
+  T('cream_soft','كريمي ناعم فاتح',{bg:'#FBF7F0',surface:'#FFFFFF',surface2:'#F5EFE3',line:'#E8DFCB',gold:'#C08A3E',accent2:'#9C6A2C',text:'#33291B',muted:'#8C8067',good:'#4E8452',bad:'#A6423F',fontDisplay:'El Messiri',fontBody:'Cairo',layout:'centered'}),
+  T('steel_blue','أزرق فولاذي',{bg:'#0D1319',surface:'#141C24',surface2:'#1B2530',line:'#2C3947',gold:'#5F8FC7',accent2:'#3A5E8C',text:'#EAF0F7',muted:'#8EA0B4',fontDisplay:'Vazirmatn',fontBody:'Vazirmatn',radiusCard:'8px',radiusBtn:'8px',radiusPill:'10px',layout:'compact'}),
+  T('midnight_navy','كحلي بحري',{bg:'#0A0E1A',surface:'#0F1526',surface2:'#151E33',line:'#232F4D',gold:'#C9A24A',accent2:'#2A3B63',text:'#EDEFF8',muted:'#8C93AE',layout:'classic'}),
+  T('mustard_earth','خردلي ترابي',{bg:'#161307',surface:'#201C0D',surface2:'#2A2512',line:'#453D1F',gold:'#C9A227',accent2:'#8A6D1B',text:'#F5F1DF',muted:'#B2A776',fontDisplay:'Almarai',fontBody:'Almarai',radiusCard:'5px',radiusBtn:'5px',radiusPill:'8px',layout:'luxury'}),
+  T('plum_berry','توتي بنفسجي',{bg:'#160B18',surface:'#201323',surface2:'#2A1A2E',line:'#472A4C',gold:'#9A5AA8',accent2:'#652D72',text:'#F3E9F5',muted:'#B598BC',layout:'centered'}),
+  T('neon_green','نيون أخضر',{bg:'#07110C',surface:'#0B1912',surface2:'#0F2218',line:'#1C3B2A',gold:'#3DDC84',accent2:'#1E8F52',text:'#E8FBF0',muted:'#7FC79E',fontDisplay:'Alexandria',fontBody:'Alexandria',radiusPill:'30px',layout:'luxury'}),
+  T('neon_blue','نيون أزرق',{bg:'#060D14',surface:'#0A141F',surface2:'#0E1C2B',line:'#1B324A',gold:'#3AA6FF',accent2:'#1E5FA8',text:'#E7F3FF',muted:'#7CAAD6',fontDisplay:'Alexandria',fontBody:'Alexandria',radiusPill:'30px',layout:'luxury'}),
+  T('crimson_night','قرمزي ليلي',{bg:'#160707',surface:'#210B0B',surface2:'#2C0F0F',line:'#4A1919',gold:'#E0555A',accent2:'#8F2A2E',text:'#FBEBEA',muted:'#C99A9A',fontDisplay:'Lalezar',fontBody:'Tajawal',radiusPill:'24px',layout:'luxury'}),
+  T('metallic_silver','فضي معدني',{bg:'#131313',surface:'#1C1C1C',surface2:'#242424',line:'#3A3A3A',gold:'#C7C7C7',accent2:'#7A7A7A',text:'#F2F2F2',muted:'#A3A3A3',layout:'compact'}),
+  T('leather_brown','بني جلدي',{bg:'#160F0A',surface:'#20160F',surface2:'#2A1E14',line:'#493323',gold:'#A9713C',accent2:'#6E4423',text:'#F3E9DC',muted:'#B79E85',fontDisplay:'Aref Ruqaa',fontBody:'Markazi Text',radiusCard:'10px',layout:'luxury'}),
+  T('forest_green','أخضر غابي',{bg:'#0B140C',surface:'#101D12',surface2:'#152617',line:'#264029',gold:'#5FA35C',accent2:'#356E36',text:'#E9F4EA',muted:'#8FB093',fontDisplay:'Noto Kufi Arabic',fontBody:'Mada',layout:'classic'}),
+  T('amber_luxe','كهرماني فاخر',{bg:'#160F05',surface:'#211708',surface2:'#2C1F0A',line:'#4A3813',gold:'#E0A73A',accent2:'#9C6E1D',text:'#FBF1DE',muted:'#C7AE7C',fontDisplay:'Reem Kufi',fontBody:'Tajawal',headerBg:'linear-gradient(120deg,#211708,#2C1F0A)',layout:'luxury'}),
+  T('black_diamond','أسود ألماسي',{bg:'#0A0A0C',surface:'#111115',surface2:'#17171C',line:'#2A2A31',gold:'#7FB3C9',accent2:'#3C5A66',text:'#EDEEF2',muted:'#9598A3',layout:'classic'}),
+  T('orange_flame','برتقالي دافئ',{bg:'#170D06',surface:'#22140A',surface2:'#2C1B0E',line:'#4A2E17',gold:'#D97A34',accent2:'#9C4E1B',text:'#F9EBDD',muted:'#C7A184',fontDisplay:'Almarai',fontBody:'Almarai',layout:'luxury'}),
+  T('red_fire','أحمر ناري',{bg:'#170707',surface:'#220A0A',surface2:'#2C0E0E',line:'#4A1717',gold:'#D9453D',accent2:'#8F241F',text:'#FBEAE8',muted:'#C99693',fontDisplay:'Lalezar',fontBody:'Tajawal',radiusBtn:'6px',layout:'luxury'}),
+  T('bronze_glow','توهج برونزي',{bg:'#140F09',surface:'#1E170D',surface2:'#281F11',line:'#453620',gold:'#B8873F',accent2:'#7C5A28',text:'#F4EBDC',muted:'#B7A688',fontDisplay:'El Messiri',fontBody:'Mada',layout:'luxury'}),
+  T('sky_light','سماوي فاتح',{bg:'#EFF6FB',surface:'#FFFFFF',surface2:'#E9F2F9',line:'#D3E3EE',gold:'#3D7CB8',accent2:'#2A5C8C',text:'#1B2C3A',muted:'#6C8399',good:'#3D8C55',bad:'#B4524F',fontDisplay:'Vazirmatn',fontBody:'Vazirmatn',layout:'centered'}),
+  T('mint_light','نعناعي فاتح',{bg:'#F0FAF5',surface:'#FFFFFF',surface2:'#E7F5EC',line:'#D2E9DC',gold:'#379668',accent2:'#236E4B',text:'#17301F',muted:'#6A8C77',good:'#2F7A50',bad:'#B4524F',fontDisplay:'Mada',fontBody:'Mada',layout:'centered'}),
+  T('royal_navy_gold','كحلي وذهبي ملكي',{bg:'#0A0E1C',surface:'#0F1428',surface2:'#151C38',line:'#26305A',gold:'#D4AF37',accent2:'#1B2547',text:'#F1F0F7',muted:'#8D93B5',fontDisplay:'Aref Ruqaa',fontBody:'Tajawal',headerBg:'linear-gradient(135deg,#0F1428,#151C38)',layout:'luxury'}),
+  T('graphite_teal','فحمي تركوازي',{bg:'#0E1414',surface:'#151C1C',surface2:'#1C2525',line:'#2E3A3A',gold:'#4FBFB4',accent2:'#2C7D75',text:'#E9F5F3',muted:'#8CAFAB',fontDisplay:'IBM Plex Sans Arabic',fontBody:'IBM Plex Sans Arabic',radiusCard:'8px',radiusBtn:'8px',radiusPill:'10px',layout:'compact'}),
+  T('rakkas_gold_pill','ذهبي مبهرج',{bg:'#171008',surface:'#231810',surface2:'#2E2015',line:'#4E3924',gold:'#F0B24A',accent2:'#B5741D',text:'#FBF2E2',muted:'#CBB48C',fontDisplay:'Rakkas',fontBody:'Cairo',radiusPill:'28px',layout:'luxury'}),
+  T('minimal_white','أبيض فاخر خفيف',{bg:'#FAFAFA',surface:'#FFFFFF',surface2:'#F1F1F1',line:'#E1E1E1',gold:'#9C7B3D',accent2:'#6E5427',text:'#232323',muted:'#767676',good:'#3D8C55',bad:'#B4524F',fontDisplay:'Harmattan',fontBody:'Vazirmatn',layout:'compact'}),
+  T('desert_night','صحراوي ليلي',{bg:'#12100A',surface:'#1B180F',surface2:'#241F13',line:'#3E3620',gold:'#CB9A45',accent2:'#8F6A2A',text:'#F4EEDD',muted:'#B7AC8C',fontDisplay:'Rakkas',fontBody:'Mada',layout:'classic'}),
+];
+
+const LAYOUTS = {
+  classic:  { headerAlign:'space-between', tabOrder:['dashboard','pos','appointments','customers','tiers','barbers_perf','finance','offers','barbers','settings'], dashboardOrder:['stats','avg','tiers','list'] },
+  compact:  { headerAlign:'space-between', tabOrder:['pos','dashboard','appointments','barbers_perf','finance','customers','tiers','offers','barbers','settings'], dashboardOrder:['stats','list','avg','tiers'] },
+  centered: { headerAlign:'center',        tabOrder:['dashboard','customers','tiers','appointments','pos','barbers_perf','offers','finance','barbers','settings'], dashboardOrder:['tiers','stats','avg','list'] },
+  luxury:   { headerAlign:'center',        tabOrder:['dashboard','tiers','offers','customers','pos','appointments','barbers_perf','finance','barbers','settings'], dashboardOrder:['avg','tiers','stats','list'] },
+};
+function getLayout(){
+  const id = (state && state.settings && state.settings.theme && state.settings.theme.layout) || 'classic';
+  return LAYOUTS[id] || LAYOUTS.classic;
+}
+function orderTabsByLayout(tabs){
+  const order = getLayout().tabOrder;
+  const rank = id => { const i = order.indexOf(id); return i===-1 ? 999 : i; };
+  return [...tabs].sort((a,b)=> rank(a.id)-rank(b.id));
+}
+
+function uid(){ return Math.random().toString(36).slice(2,9); }
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function daysAgo(dateStr){ return Math.floor((new Date(todayStr()) - new Date(dateStr)) / (1000*60*60*24)); }
+function weekday(dateStr){
+  const days = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  return days[new Date(dateStr+'T00:00:00').getDay()];
+}
+function isThisMonth(dateStr){
+  const now = new Date(), d = new Date(dateStr+'T00:00:00');
+  return d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth();
+}
+function isThisYear(dateStr){
+  const now = new Date(), d = new Date(dateStr+'T00:00:00');
+  return d.getFullYear()===now.getFullYear();
+}
+
+
+function defaultState(){
+  const today = todayStr();
+  const barbers = [
+    {id:uid(), name:'حلاق 1', days:'السبت - الخميس', hours:'10:00 ص - 10:00 م', status:'متاح', pin:'1111', commissionPct:50},
+    {id:uid(), name:'حلاق 2', days:'السبت - الأربعاء', hours:'12:00 م - 9:00 م', status:'متاح', pin:'2222', commissionPct:50},
+    {id:uid(), name:'حلاق 3', days:'الأحد - الجمعة', hours:'4:00 م - 12:00 ص', status:'إجازة', pin:'3333', commissionPct:50},
+  ];
+  const customers = [
+    {id:uid(), name:'عبدالله الشمري', phone:'0501234567', points:120, visits:9, totalSpend:520, tier:'ذهبية', lastVisit:today},
+    {id:uid(), name:'فهد العتيبي', phone:'0559876543', points:40, visits:3, totalSpend:150, tier:'فضية', lastVisit:today},
+    {id:uid(), name:'سلطان القحطاني', phone:'0533221144', points:210, visits:16, totalSpend:980, tier:'ذهبية', lastVisit:today},
+  ];
+  const appointments = [
+    {id:uid(), customerId:customers[0].id, barberId:barbers[0].id, date:today, time:'11:00', service:'قص شعر', price:40, status:'مكتمل'},
+    {id:uid(), customerId:customers[1].id, barberId:barbers[1].id, date:today, time:'16:00', service:'قص + لحية', price:60, status:'مؤكد'},
+  ];
+  const transactions = [
+    {id:uid(), date:today, type:'إيراد', amount:40, note:'قص شعر - عبدالله', barberId:barbers[0].id, customerId:customers[0].id},
+    {id:uid(), date:today, type:'مصروف', amount:15, note:'مستلزمات', barberId:null, customerId:null},
+  ];
+  const tierSettings = {
+    silverDesc:'عروض وخصومات دورية عادية، وإشعارات بالمناسبات والعروض العامة.',
+    goldDesc:'عروض أقوى وأولوية أعلى في التواصل، ومتابعة أكثر اهتماماً بمناسباتهم.',
+    diamondDesc:'أولوية في الحجز والحلاقة، اهتمام ودلع خاص، وعروض حصرية لا تصل لغيرهم.',
+    goldVisits: 8, goldDays: 60, goldSpend: 400,
+  };
+  const services = [
+    {id:uid(), name:'قص شعر', price:40},
+    {id:uid(), name:'قص + لحية', price:60},
+    {id:uid(), name:'حلاقة كاملة', price:80},
+  ];
+  return { barbers, customers, appointments, transactions, tierSettings, services, messageLog:[],
+    settings: { ownerPassword:'1234', shopName:'نظام إدارة المحل', logo:'✂️',
+      currency:'ر.س', pointsDivisor:10, themeId:'gold_classic', theme: THEMES[0],
+      whatsapp:{ phoneNumberId:'', welcomeEnabled:true } } };
+}
+function curr(){ return (state.settings && state.settings.currency) || 'ر.س'; }
+
+function migrate(){
+  if(!state.tierSettings) state.tierSettings = defaultState().tierSettings;
+  if(!state.messageLog) state.messageLog = [];
+  if(!state.settings) state.settings = { ownerPassword:'1234' };
+  if(!state.settings.shopName) state.settings.shopName = 'نظام إدارة المحل';
+  if(!state.settings.logo) state.settings.logo = '✂️';
+  if(!state.settings.currency) state.settings.currency = 'ر.س';
+  if(!state.settings.pointsDivisor) state.settings.pointsDivisor = 10;
+  if(!state.settings.theme || !state.settings.theme.fontDisplay){
+    // ثيم قديم (لون واحد فقط) أو أول تشغيل — نحوّله لثيم كامل مع الحفاظ على اللون المختار سابقاً
+    const oldAccent = state.settings.theme && state.settings.theme.accent;
+    state.settings.theme = Object.assign({}, THEMES[0], oldAccent ? {gold:oldAccent} : {});
+    state.settings.themeId = state.settings.themeId || 'gold_classic';
+  }
+  if(!state.settings.whatsapp) state.settings.whatsapp = { phoneNumberId:'', welcomeEnabled:true };
+  if(!state.services || !state.services.length) state.services = defaultState().services;
+  if(!state.outbox) state.outbox = [];
+  if(!state.appliedInboxIds) state.appliedInboxIds = [];
+  state.customers.forEach(c=>{
+    if(!c.tier) c.tier='فضية';
+    if(c.totalSpend===undefined) c.totalSpend = c.points*10;
+    if(!c.lastVisit) c.lastVisit = todayStr();
+  });
+  state.barbers.forEach((b,i)=>{
+    if(!b.pin) b.pin = String((i+1)).repeat(4);
+    if(b.commissionPct===undefined || b.commissionPct===null || isNaN(Number(b.commissionPct))) b.commissionPct = 50;
+  });
+}
+
+const STORAGE_KEY = 'barbershop-app-data-v1';
+let db = null;
+let syncStatus = FIREBASE_CONFIG ? 'connecting' : 'off'; // off | connecting | online | offline
+
+/* ====== المزامنة: كل جهاز يشتغل محلياً بالكامل، حتى بدون إنترنت مطلقاً. ======
+   - "كتالوج" المحل (الحلاقين، مستويات البطاقة، الإعدادات) يديره المالك فقط، وينزل
+     تلقائياً لجهاز الكاشير أول ما يتصل بالنت — دون أي تأثير على مبيعاته المسجّلة.
+   - كل عملية بيع/حجز/عميل جديد تُسجَّل محلياً فوراً بغض النظر عن حالة الاتصال،
+     وتنضاف لصندوق "بالانتظار" يترفع تلقائياً أول ما يرجع الاتصال، ويصل عند المالك
+     كسجل جديد يُضاف لبياناته — لا يستبدلها ولا يمسح شيء منها أبداً. */
+
+function markOutbox(kind, payload){
+  state.outbox.push({ id: uid()+'-'+Date.now().toString(36), kind, payload, ts: Date.now() });
+}
+
+function applyInboxRecord(rec){
+  if(!rec || !rec.id || state.appliedInboxIds.includes(rec.id)) return false;
+  state.appliedInboxIds.push(rec.id);
+  const p = rec.payload;
+  if(rec.kind==='customer' && !state.customers.find(c=>c.id===p.id)) state.customers.push(p);
+  if(rec.kind==='appointment' && !state.appointments.find(a=>a.id===p.id)) state.appointments.push(p);
+  if(rec.kind==='transaction' && !state.transactions.find(t=>t.id===p.id)) state.transactions.push(p);
+  if(rec.kind==='messageLog' && !state.messageLog.find(m=>m.id===p.id)) state.messageLog.push(p);
+  return true;
+}
+
+function flushOutbox(){
+  if(!db || !navigator.onLine || !state.outbox.length) return;
+  [...state.outbox].forEach(item=>{
+    db.collection('shop').doc('main').collection('inbox').doc(item.id).set(item)
+      .then(()=>{
+        state.outbox = state.outbox.filter(o=>o.id!==item.id);
+        try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+        render();
+      })
+      .catch(e=>console.error('outbox push failed, سيعاد المحاولة تلقائياً', e));
+  });
+}
+
+function pushCatalogToCloud(){
+  if(!db || DEVICE_MODE==='cashier') return; // الكاشير لا يكتب الكتالوج، يقرأه فقط
+  db.collection('shop').doc('main').set({
+    barbers: state.barbers, tierSettings: state.tierSettings,
+    settings: state.settings, services: state.services || null, updatedAt: Date.now()
+  }, {merge:true}).catch(e=>console.error('catalog push failed', e));
+}
+
+function initSync(){
+  if(!FIREBASE_CONFIG) return;
+  try{
+    firebase.initializeApp(FIREBASE_CONFIG);
+    db = firebase.firestore();
+    db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+    syncStatus = navigator.onLine ? 'online' : 'offline';
+
+    db.collection('shop').doc('main').onSnapshot(snap=>{
+      syncStatus = 'online';
+      if(snap.exists){
+        const d = snap.data();
+        if(d.barbers) state.barbers = d.barbers;
+        if(d.tierSettings) state.tierSettings = d.tierSettings;
+        if(d.settings) state.settings = d.settings;
+        if(d.services) state.services = d.services;
+        try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+        render();
+      } else {
+        pushCatalogToCloud();
+      }
+    }, err=>{ console.error('catalog sync error', err); syncStatus = 'offline'; render(); });
+
+    db.collection('shop').doc('main').collection('inbox').orderBy('ts').onSnapshot(snap=>{
+      let changed = false;
+      snap.docChanges().forEach(ch=>{ if(ch.type==='added'){ if(applyInboxRecord(ch.doc.data())) changed = true; } });
+      if(changed){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){} render(); }
+    }, err=>console.error('inbox sync error', err));
+
+    flushOutbox();
+  }catch(e){ console.error('firebase init failed', e); db = null; }
+}
+
+window.addEventListener('online', ()=>{ syncStatus='online'; flushOutbox(); render(); });
+window.addEventListener('offline', ()=>{ syncStatus='offline'; render(); });
+setInterval(flushOutbox, 20000);
+
+/* ====== تثبيت التطبيق كأيقونة حقيقية (بدل فتحه كصفحة متصفح) ====== */
+window.__deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e)=>{
+  e.preventDefault();
+  window.__deferredInstallPrompt = e;
+  if(session && session.role) render();
+});
+async function triggerInstall(){
+  const promptEvent = window.__deferredInstallPrompt;
+  if(!promptEvent){ alert('التثبيت غير متاح الآن — جرّب من قائمة المتصفح (⋮) ثم "تثبيت التطبيق".'); return; }
+  promptEvent.prompt();
+  await promptEvent.userChoice;
+  window.__deferredInstallPrompt = null;
+  render();
+}
+window.addEventListener('appinstalled', ()=>{ window.__deferredInstallPrompt = null; render(); });
+
+async function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    state = raw ? JSON.parse(raw) : defaultState();
+  }catch(e){ state = defaultState(); }
+  migrate();
+  render();
+  initSync();
+  ensureHashed();
+}
+async function saveState(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch(e){ console.error('save failed', e); }
+  pushCatalogToCloud();
+}
+
+function customerName(id){ const c=state.customers.find(c=>c.id===id); return c?c.name:'عميل محذوف'; }
+function barberName(id){ const b=state.barbers.find(b=>b.id===id); return b?b.name:'-'; }
+function tierClass(t){ return t==='فضية'?'silver':t==='ذهبية'?'golds':'diamond'; }
+
+/* ---------- تشفير كلمات المرور والأرقام السرية (SHA-256) ---------- */
+async function sha256(text){
+  const enc = new TextEncoder().encode(text);
+  const buf = await crypto.subtle.digest('SHA-256', enc);
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function looksHashed(v){ return typeof v==='string' && v.length===64 && /^[0-9a-f]+$/.test(v); }
+async function ensureHashed(){
+  let changed = false;
+  if(state.settings.ownerPassword && !looksHashed(state.settings.ownerPassword)){
+    state.settings.ownerPassword = await sha256(state.settings.ownerPassword); changed = true;
+  }
+  for(const b of state.barbers){
+    if(b.pin && !looksHashed(b.pin)){ b.pin = await sha256(b.pin); changed = true; }
+  }
+  if(changed) saveState();
+}
+
+/* ---------- Auth ---------- */
+async function tryLogin(){
+  const errEl = document.getElementById('loginError');
+  if(loginRole==='owner'){
+    const pass = document.getElementById('ownerPass').value;
+    const hash = await sha256(pass);
+    if(hash === state.settings.ownerPassword){
+      session = { role:'owner', barberId:null };
+      active = 'dashboard';
+      render();
+    } else { errEl.textContent = 'كلمة المرور غير صحيحة'; }
+  } else {
+    const bId = document.getElementById('barberSelect').value;
+    const pin = document.getElementById('barberPin').value;
+    const hash = await sha256(pin);
+    const b = state.barbers.find(x=>x.id===bId);
+    if(b && b.pin === hash){
+      session = { role:'barber', barberId:b.id };
+      active = 'my_today';
+      render();
+    } else { errEl.textContent = 'الرقم السري غير صحيح'; }
+  }
+}
+function logout(){
+  session = { role:null, barberId:null };
+  active = null;
+  render();
+}
+function renderLogin(){
+  if(DEVICE_MODE==='cashier') loginRole = 'barber';
+  const barberOpts = state.barbers.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
+  document.getElementById('app').innerHTML = `
+  <div class="login-wrap">
+    <div class="login-card">
+      <h2>${DEVICE_MODE==='cashier' ? 'كاشير '+(state.settings.shopName||'المحل') : (state.settings.logo||'')+' '+(state.settings.shopName||'نظام إدارة المحل')}</h2>
+      <p>${DEVICE_MODE==='cashier' ? 'ادخل باسمك ورقمك السري' : 'دخول مقيّد حسب الصلاحية'}</p>
+      ${DEVICE_MODE==='cashier' ? '' : `
+      <div class="role-toggle">
+        <button class="${loginRole==='owner'?'on':''}" onclick="loginRole='owner'; renderLogin()">دخول المالك</button>
+        <button class="${loginRole==='barber'?'on':''}" onclick="loginRole='barber'; renderLogin()">دخول حلاق</button>
+      </div>`}
+      ${loginRole==='owner' ? `
+        <label>كلمة المرور</label>
+        <input type="password" id="ownerPass" placeholder="••••">
+      ` : `
+        <label>اسمك</label>
+        <select id="barberSelect">${barberOpts}</select>
+        <label>الرقم السري</label>
+        <input type="password" id="barberPin" placeholder="••••">
+      `}
+      <button class="btn" onclick="tryLogin()">دخول</button>
+      <div class="login-error" id="loginError"></div>
+      ${window.__deferredInstallPrompt ? `<button class="install-btn" style="width:100%;margin-top:14px" onclick="triggerInstall()">⬇️ تثبيت التطبيق على الجهاز</button>` : ''}
+    </div>
+  </div>`;
+}
+
+/* ---------- Tier engine ---------- */
+function goldCandidates(){
+  const s = state.tierSettings;
+  return state.customers.filter(c=> c.tier==='فضية' && (c.visits >= s.goldVisits || c.totalSpend >= s.goldSpend));
+}
+function diamondCandidates(){
+  return state.customers.filter(c=>c.tier==='ذهبية').sort((a,b)=>b.totalSpend-a.totalSpend);
+}
+function promote(id, tier){ const c=state.customers.find(c=>c.id===id); if(c) c.tier=tier; saveState(); render(); }
+function demote(id, tier){ const c=state.customers.find(c=>c.id===id); if(c) c.tier=tier; saveState(); render(); }
+
+/* ---------- Offers engine ---------- */
+function computeSlow(){
+  const buckets = {};
+  state.appointments.forEach(a=>{ const key = weekday(a.date)+'-'+a.time.slice(0,2); buckets[key]=(buckets[key]||0)+1; });
+  const hours=['10','12','14','16','18','20','22'];
+  const days=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  let rows=[]; days.forEach(d=> hours.forEach(h=> rows.push({day:d,hour:h+':00',count:buckets[d+'-'+h]||0})));
+  rows.sort((a,b)=>a.count-b.count); return rows.slice(0,3);
+}
+function tierTemplate(tier){
+  if(tier==='الماس') return 'أهلاً بنخبة عملائنا 💎 — حجزك اليوم بأولوية خاصة عندنا، وفي انتظارك مفاجأة خاصة عند زيارتك القادمة.';
+  if(tier==='ذهبية') return 'عرض خاص لعملائنا الذهبيين ⭐ خصم إضافي على خدمتك المفضلة هذا الأسبوع، احجز وقتك الآن.';
+  return 'عرض هذا الأسبوع: خصم على قص الشعر لعملائنا — بانتظارك في أقرب فرصة.';
+}
+function inactiveByTier(days){ return state.customers.filter(c=> daysAgo(c.lastVisit) >= days ); }
+function queueMessage(customerId, text){
+  state.messageLog.push({id:uid(), customerId, text, date:todayStr(), status:'جاهزة للإرسال (بانتظار ربط API وايا)'});
+  saveState(); render();
+}
+
+/* ---------- Owner views ---------- */
+function viewDashboard(){
+  const today = todayStr();
+  const todays = state.appointments.filter(a=>a.date===today);
+  const doneToday = todays.filter(a=>a.status==='مكتمل');
+  const revenueToday = state.transactions.filter(t=>t.date===today && t.type==='إيراد').reduce((s,t)=>s+Number(t.amount),0);
+  const expenseToday = state.transactions.filter(t=>t.date===today && t.type==='مصروف').reduce((s,t)=>s+Number(t.amount),0);
+  const avgTicket = doneToday.length ? Math.round(revenueToday/doneToday.length) : 0;
+  const svcCount = {}; doneToday.forEach(a=>{ svcCount[a.service]=(svcCount[a.service]||0)+1; });
+  const topService = Object.keys(svcCount).sort((a,b)=>svcCount[b]-svcCount[a])[0];
+  const barberCount = {}; doneToday.forEach(a=>{ barberCount[a.barberId]=(barberCount[a.barberId]||0)+1; });
+  const topBarberId = Object.keys(barberCount).sort((a,b)=>barberCount[b]-barberCount[a])[0];
+  const tierCounts = {'فضية':0,'ذهبية':0,'الماس':0};
+  state.customers.forEach(c=>tierCounts[c.tier]=(tierCounts[c.tier]||0)+1);
+  const blocks = {
+    stats: `<div class="grid2">
+      <div class="card stat"><div class="num">${todays.length}</div><div class="lbl">حجوزات اليوم</div></div>
+      <div class="card stat"><div class="num">${revenueToday - expenseToday}</div><div class="lbl">صافي اليوم (${curr()})</div></div>
+    </div>`,
+    avg: `<div class="grid3">
+      <div class="card stat"><div class="num">${avgTicket}</div><div class="lbl">متوسط الفاتورة</div></div>
+      <div class="card stat"><div class="num" style="font-size:14px">${topService||'—'}</div><div class="lbl">الأكثر طلباً اليوم</div></div>
+      <div class="card stat"><div class="num" style="font-size:14px">${topBarberId?barberName(topBarberId):'—'}</div><div class="lbl">الأنشط اليوم</div></div>
+    </div>`,
+    tiers: `<div class="card"><h2>توزيع العملاء على البطاقات</h2>
+      <div class="grid3">
+        <div class="stat"><div class="num" style="color:var(--silver)">${tierCounts['فضية']}</div><div class="lbl">فضية</div></div>
+        <div class="stat"><div class="num" style="color:var(--gold)">${tierCounts['ذهبية']}</div><div class="lbl">ذهبية</div></div>
+        <div class="stat"><div class="num" style="color:var(--diamond)">${tierCounts['الماس']}</div><div class="lbl">الماس</div></div>
+      </div>
+    </div>`,
+    list: `<div class="card"><h2>حجوزات اليوم</h2>
+      ${todays.length ? `<table><tr><th>الوقت</th><th>العميل</th><th>الحلاق</th><th>الخدمة</th><th>الحالة</th></tr>
+        ${todays.map(a=>`<tr><td>${a.time}</td><td>${customerName(a.customerId)}</td><td>${barberName(a.barberId)}</td><td>${a.service}</td><td><span class="pill ${a.status==='مكتمل'?'ok':a.status==='ملغى'?'no':'wait'}">${a.status}</span></td></tr>`).join('')}
+      </table>` : `<div class="empty">لا توجد حجوزات مسجلة اليوم</div>`}
+    </div>`,
+  };
+  return getLayout().dashboardOrder.map(k=>blocks[k]).join('');
+}
+
+function custOptions(){
+  return `<option value="">— عميل جديد —</option>` + state.customers.map(c=>`<option value="${c.id}">${c.name} (${c.tier})</option>`).join('');
+}
+function barberOptionsAvail(){
+  return state.barbers.map(b=>`<option value="${b.id}">${b.name}${b.status==='إجازة'?' - إجازة':''}</option>`).join('');
+}
+function serviceOptionsHtml(withCustom){
+  let html = state.services.map(s=>`<option value="${s.name}:${s.price}">${s.name} — ${s.price} ${curr()}</option>`).join('');
+  if(withCustom) html += `<option value="مخصص:0">خدمة مخصصة</option>`;
+  return html;
+}
+
+function viewPOS(){
+  return `
+  <div class="card"><h2>عملية بيع جديدة (كاشير)</h2>
+    <label>العميل</label>
+    <select id="posCustomer" onchange="toggleNewCustomerFields()">${custOptions()}</select>
+    <div id="posNewCustomer" style="display:none">
+      <div class="grid2">
+        <div><label>اسم العميل الجديد</label><input type="text" id="posNewName"></div>
+        <div><label>جوال العميل</label><input type="text" id="posNewPhone"></div>
+      </div>
+    </div>
+    <label>الحلاق</label><select id="posBarber">${barberOptionsAvail()}</select>
+    <div class="grid2">
+      <div><label>الخدمة</label><select id="posService" onchange="posServiceChange()">${serviceOptionsHtml(true)}</select></div>
+      <div><label>السعر (${curr()})</label><input type="number" id="posPrice" value="${state.services[0].price}"></div>
+    </div>
+    <button class="btn" onclick="completeSale()">إتمام البيع وتسجيل النقاط</button>
+  </div>
+  <div class="card"><h2>آخر عمليات البيع</h2>
+    ${state.transactions.filter(t=>t.type==='إيراد').length ? `<table><tr><th>التاريخ</th><th>العميل</th><th>الحلاق</th><th>المبلغ</th></tr>
+      ${[...state.transactions].filter(t=>t.type==='إيراد').reverse().slice(0,8).map(t=>`<tr><td>${t.date}</td><td>${customerName(t.customerId)}</td><td>${barberName(t.barberId)}</td><td>${t.amount}</td></tr>`).join('')}
+    </table>` : `<div class="empty">لا توجد مبيعات مسجلة بعد</div>`}
+  </div>`;
+}
+function toggleNewCustomerFields(){
+  const v = document.getElementById('posCustomer').value;
+  document.getElementById('posNewCustomer').style.display = v ? 'none' : 'block';
+}
+function posServiceChange(){
+  const v = document.getElementById('posService').value.split(':');
+  document.getElementById('posPrice').value = v[1];
+}
+function completeSale(){
+  let customerId = document.getElementById('posCustomer').value;
+  const barberId = document.getElementById('posBarber').value;
+  const svcRaw = document.getElementById('posService').value.split(':')[0];
+  const price = Number(document.getElementById('posPrice').value)||0;
+  if(!customerId){
+    const name = document.getElementById('posNewName').value.trim();
+    const phone = document.getElementById('posNewPhone').value.trim();
+    if(!name){ alert('أدخل اسم العميل'); return; }
+    const c = {id:uid(), name, phone, points:0, visits:0, totalSpend:0, tier:'فضية', lastVisit:todayStr()};
+    state.customers.push(c); markOutbox('customer', c); customerId = c.id;
+  }
+  registerVisit(customerId, barberId, svcRaw, price);
+  render(); setTab('pos');
+}
+function registerVisit(customerId, barberId, svcRaw, price){
+  const cust = state.customers.find(c=>c.id===customerId);
+  cust.visits += 1; cust.totalSpend += price; cust.points += Math.floor(price/(state.settings.pointsDivisor||10)); cust.lastVisit = todayStr();
+  const tx = {id:uid(), date:todayStr(), type:'إيراد', amount:price, note:svcRaw+' - '+cust.name, barberId, customerId};
+  const appt = {id:uid(), customerId, barberId, date:todayStr(), time:new Date().toTimeString().slice(0,5), service:svcRaw, price, status:'مكتمل'};
+  state.transactions.push(tx);
+  state.appointments.push(appt);
+  markOutbox('transaction', tx);
+  markOutbox('appointment', appt);
+  saveState();
+  flushOutbox();
+}
+
+function viewAppointments(){
+  const barberOpts = state.barbers.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
+  const custOpts = state.customers.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+  const rows = [...state.appointments].sort((a,b)=> (a.date+a.time) < (b.date+b.time) ? 1 : -1);
+  return `
+  <div class="card"><h2>إضافة حجز جديد</h2>
+    <label>العميل</label><select id="apCustomer">${custOpts}</select>
+    <label>الحلاق</label><select id="apBarber">${barberOpts}</select>
+    <div class="grid2">
+      <div><label>التاريخ</label><input type="date" id="apDate" value="${todayStr()}"></div>
+      <div><label>الوقت</label><input type="time" id="apTime" value="11:00"></div>
+    </div>
+    <div class="grid2">
+      <div><label>الخدمة</label><input type="text" id="apService" value="قص شعر"></div>
+      <div><label>السعر (${curr()})</label><input type="number" id="apPrice" value="40"></div>
+    </div>
+    <button class="btn" onclick="addAppointment()">حفظ الحجز</button>
+  </div>
+  <div class="card"><h2>كل الحجوزات</h2>
+    ${rows.length ? `<table><tr><th>التاريخ</th><th>الوقت</th><th>العميل</th><th>الحلاق</th><th>الحالة</th><th></th></tr>
+      ${rows.map(a=>`<tr><td>${a.date}</td><td>${a.time}</td><td>${customerName(a.customerId)}</td><td>${barberName(a.barberId)}</td>
+        <td><span class="pill ${a.status==='مكتمل'?'ok':a.status==='ملغى'?'no':'wait'}">${a.status}</span></td>
+        <td>${a.status==='مؤكد' ? `<button class="btn danger small" onclick="cancelAppointment('${a.id}')">إلغاء</button>` : ''}</td>
+      </tr>`).join('')}
+    </table>` : `<div class="empty">لا توجد حجوزات بعد</div>`}
+  </div>`;
+}
+function addAppointment(){
+  const appt = { id:uid(), customerId: document.getElementById('apCustomer').value, barberId: document.getElementById('apBarber').value,
+    date: document.getElementById('apDate').value, time: document.getElementById('apTime').value,
+    service: document.getElementById('apService').value, price: Number(document.getElementById('apPrice').value)||0, status:'مؤكد' };
+  state.appointments.push(appt);
+  markOutbox('appointment', appt);
+  saveState(); flushOutbox(); render();
+}
+function cancelAppointment(id){ const a=state.appointments.find(x=>x.id===id); if(a) a.status='ملغى'; saveState(); render(); }
+
+function viewCustomers(){
+  const rows = [...state.customers].sort((a,b)=>b.totalSpend-a.totalSpend);
+  return `
+  <div class="card"><h2>إضافة عميل يدوياً</h2>
+    <div class="grid2">
+      <div><label>الاسم</label><input type="text" id="cuName"></div>
+      <div><label>الجوال</label><input type="text" id="cuPhone"></div>
+    </div>
+    <button class="btn" onclick="addCustomer()">حفظ العميل (يبدأ فضية تلقائياً)</button>
+  </div>
+  <div class="card"><h2>العملاء وبطاقاتهم</h2>
+    ${rows.length ? `<table><tr><th>الاسم</th><th>الزيارات</th><th>إجمالي الصرف</th><th>النقاط</th><th>البطاقة</th></tr>
+      ${rows.map(c=>`<tr><td>${c.name}</td><td>${c.visits}</td><td>${c.totalSpend}</td><td>${c.points}</td>
+        <td><span class="pill ${tierClass(c.tier)}">${c.tier}</span></td></tr>`).join('')}
+    </table>` : `<div class="empty">لا يوجد عملاء بعد</div>`}
+    <p class="muted">النقاط المعروضة هنا هي نفسها المتزامنة مع بطاقة وايا (الفضية) المفعّلة حالياً.</p>
+  </div>`;
+}
+function addCustomer(){
+  const name = document.getElementById('cuName').value.trim();
+  const phone = document.getElementById('cuPhone').value.trim();
+  if(!name) return;
+  const c = {id:uid(), name, phone, points:0, visits:0, totalSpend:0, tier:'فضية', lastVisit:todayStr()};
+  state.customers.push(c);
+  markOutbox('customer', c);
+  saveState(); flushOutbox(); render();
+}
+
+function viewTiers(){
+  const s = state.tierSettings;
+  const golds = goldCandidates(); const diamonds = diamondCandidates();
+  return `
+  <div class="card"><div class="tierhead"><span class="dot" style="background:var(--silver)"></span><h2 style="margin:0">فضية</h2></div>
+    <textarea id="tierSilverDesc" onchange="saveTierDesc()">${s.silverDesc}</textarea>
+    <p class="muted">مفعّلة حالياً كبطاقة أساسية في وايا لكل عميل جديد.</p>
+  </div>
+  <div class="card"><div class="tierhead"><span class="dot" style="background:var(--gold)"></span><h2 style="margin:0">ذهبية</h2></div>
+    <textarea id="tierGoldDesc" onchange="saveTierDesc()">${s.goldDesc}</textarea>
+    <div class="grid2">
+      <div><label>شرط الترقية: عدد الزيارات</label><input type="number" id="goldVisits" value="${s.goldVisits}" onchange="saveTierRules()"></div>
+      <div><label>أو إجمالي صرف (${curr()})</label><input type="number" id="goldSpend" value="${s.goldSpend}" onchange="saveTierRules()"></div>
+    </div>
+    <h3 style="font-size:13px;margin:12px 0 6px;color:var(--muted)">مرشّحون تلقائياً للترقية للذهبية</h3>
+    ${golds.length ? golds.map(c=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)">
+        <span>${c.name} — ${c.visits} زيارة، ${c.totalSpend} ${curr()}</span>
+        <button class="btn secondary small" onclick="promote('${c.id}','ذهبية')">ترقية للذهبية</button>
+      </div>`).join('') : `<div class="empty">لا يوجد مرشحون حالياً</div>`}
+  </div>
+  <div class="card"><div class="tierhead"><span class="dot" style="background:var(--diamond)"></span><h2 style="margin:0">الماس</h2></div>
+    <textarea id="tierDiamondDesc" onchange="saveTierDesc()">${s.diamondDesc}</textarea>
+    <p class="muted">الترقية هنا اختيار يدوي بالكامل — النخبة من عملاء الذهبية حسب الصرف والالتزام، ترتيبهم أدناه للمساعدة على الاختيار.</p>
+    ${diamonds.length ? diamonds.map(c=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)">
+        <span>${c.name} — ${c.visits} زيارة، ${c.totalSpend} ${curr()}</span>
+        <button class="btn diamond small" onclick="promote('${c.id}','الماس')">ترقية للألماس</button>
+      </div>`).join('') : `<div class="empty">لا يوجد عملاء ذهبية بعد</div>`}
+  </div>
+  <div class="card"><h2>كل العملاء — تعديل يدوي للمستوى</h2>
+    <table><tr><th>الاسم</th><th>البطاقة الحالية</th><th>تغيير</th></tr>
+      ${state.customers.map(c=>`<tr><td>${c.name}</td><td><span class="pill ${tierClass(c.tier)}">${c.tier}</span></td>
+        <td><select onchange="demote('${c.id}', this.value)" style="width:auto;padding:4px 8px;margin:0;">
+            <option ${c.tier==='فضية'?'selected':''}>فضية</option>
+            <option ${c.tier==='ذهبية'?'selected':''}>ذهبية</option>
+            <option ${c.tier==='الماس'?'selected':''}>الماس</option>
+          </select></td></tr>`).join('')}
+    </table>
+  </div>`;
+}
+function saveTierDesc(){
+  state.tierSettings.silverDesc = document.getElementById('tierSilverDesc').value;
+  state.tierSettings.goldDesc = document.getElementById('tierGoldDesc').value;
+  state.tierSettings.diamondDesc = document.getElementById('tierDiamondDesc').value;
+  saveState();
+}
+function saveTierRules(){
+  state.tierSettings.goldVisits = Number(document.getElementById('goldVisits').value)||8;
+  state.tierSettings.goldSpend = Number(document.getElementById('goldSpend').value)||400;
+  saveState(); render();
+}
+
+function viewBarbersPerf(){
+  const today = todayStr();
+  const rows = state.barbers.map(b=>{
+    const sales = state.transactions.filter(t=>t.barberId===b.id && t.type==='إيراد');
+    const todaySales = sales.filter(t=>t.date===today).reduce((s,t)=>s+Number(t.amount),0);
+    const todayCount = sales.filter(t=>t.date===today).length;
+    const monthSales = sales.filter(t=>isThisMonth(t.date)).reduce((s,t)=>s+Number(t.amount),0);
+    const yearSales = sales.filter(t=>isThisYear(t.date)).reduce((s,t)=>s+Number(t.amount),0);
+    const totalSales = sales.reduce((s,t)=>s+Number(t.amount),0);
+    const pct = Number(b.commissionPct!==undefined ? b.commissionPct : 50);
+    return {
+      id:b.id, name:b.name, status:b.status, pct, todayCount,
+      todaySales, monthSales, yearSales, totalSales,
+      incToday: Math.round(todaySales*pct/100),
+      incMonth: Math.round(monthSales*pct/100),
+      incYear: Math.round(yearSales*pct/100),
+    };
+  });
+  const sumIncToday = rows.reduce((s,r)=>s+r.incToday,0);
+  const sumIncMonth = rows.reduce((s,r)=>s+r.incMonth,0);
+  const sumIncYear = rows.reduce((s,r)=>s+r.incYear,0);
+  return `
+  <div class="grid3">
+    <div class="card stat"><div class="num">${sumIncToday} ${curr()}</div><div class="lbl">عمولات اليوم (الكل)</div></div>
+    <div class="card stat"><div class="num">${sumIncMonth} ${curr()}</div><div class="lbl">عمولات الشهر (الكل)</div></div>
+    <div class="card stat"><div class="num">${sumIncYear} ${curr()}</div><div class="lbl">عمولات السنة (الكل)</div></div>
+  </div>
+  ${rows.map(r=>`
+    <div class="card">
+      <div class="row" style="margin-bottom:8px">
+        <h2 style="margin:0">${r.name}</h2>
+        <span class="pill ${r.status==='متاح'?'ok':'no'}">نسبة عمولته: ${r.pct}%</span>
+      </div>
+      <div class="grid3">
+        <div class="stat"><div class="num">${r.incToday}</div><div class="lbl">دخله اليوم (${curr()})</div></div>
+        <div class="stat"><div class="num">${r.incMonth}</div><div class="lbl">دخله الشهر (${curr()})</div></div>
+        <div class="stat"><div class="num">${r.incYear}</div><div class="lbl">دخله السنة (${curr()})</div></div>
+      </div>
+      <table style="margin-top:10px">
+        <tr><th>زبائن اليوم</th><th>مبيعات اليوم</th><th>مبيعات الشهر</th><th>الإجمالي الكلي</th></tr>
+        <tr><td>${r.todayCount}</td><td>${r.todaySales} ${curr()}</td><td>${r.monthSales} ${curr()}</td><td>${r.totalSales} ${curr()}</td></tr>
+      </table>
+    </div>`).join('')}
+  <p class="muted" style="margin-top:-4px">"دخل الحلاق" = مبيعاته × نسبة عمولته. عدّل نسبة كل حلاق من تبويب الإعدادات ← إدارة الحلاقين.</p>
+  `;
+}
+
+function viewFinance(){
+  const rows = [...state.transactions].sort((a,b)=> a.date < b.date ? 1 : -1);
+  const totalIn = state.transactions.filter(t=>t.type==='إيراد').reduce((s,t)=>s+Number(t.amount),0);
+  const totalOut = state.transactions.filter(t=>t.type==='مصروف').reduce((s,t)=>s+Number(t.amount),0);
+  return `
+  <div class="grid2">
+    <div class="card stat"><div class="num" style="color:var(--good)">${totalIn}</div><div class="lbl">إجمالي الإيرادات</div></div>
+    <div class="card stat"><div class="num" style="color:var(--bad)">${totalOut}</div><div class="lbl">إجمالي المصروفات</div></div>
+  </div>
+  <div class="card"><h2>تسجيل مصروف يدوي</h2>
+    <div class="grid2">
+      <div><label>النوع</label><select id="fType"><option value="مصروف">مصروف</option><option value="إيراد">إيراد يدوي</option></select></div>
+      <div><label>المبلغ (${curr()})</label><input type="number" id="fAmount" value="0"></div>
+    </div>
+    <label>ملاحظة</label><input type="text" id="fNote" placeholder="مثال: فاتورة كهرباء">
+    <button class="btn" onclick="addTransaction()">حفظ العملية</button>
+    <p class="muted">مبيعات الكاشير تُسجَّل تلقائياً هنا من تبويب "الكاشير".</p>
+  </div>
+  <div class="card"><h2>سجل العمليات</h2>
+    ${rows.length ? `<table><tr><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>ملاحظة</th></tr>
+      ${rows.map(t=>`<tr><td>${t.date}</td><td><span class="pill ${t.type==='إيراد'?'ok':'no'}">${t.type}</span></td><td>${t.amount}</td><td>${t.note||''}</td></tr>`).join('')}
+    </table>` : `<div class="empty">لا توجد عمليات مسجلة</div>`}
+  </div>`;
+}
+function addTransaction(){
+  const tx = {id:uid(), date:todayStr(), type:document.getElementById('fType').value,
+    amount:Number(document.getElementById('fAmount').value)||0, note:document.getElementById('fNote').value.trim(), barberId:null, customerId:null};
+  state.transactions.push(tx);
+  markOutbox('transaction', tx);
+  saveState(); flushOutbox(); render();
+}
+
+function viewOffers(){
+  const slow = computeSlow(); const sub = offersSub; let body = '';
+  if(sub==='slow'){
+    body = `<table><tr><th>اليوم</th><th>الساعة</th><th>عدد الحجوزات</th></tr>
+      ${slow.map(s=>`<tr><td>${s.day}</td><td>${s.hour}</td><td>${s.count}</td></tr>`).join('')}
+    </table>
+    <div class="offer-box"><b>عرض مقترح تلقائياً:</b>
+      <p style="margin:6px 0 0">خصم 20% على الخدمات يوم <b>${slow[0].day}</b> الساعة <b>${slow[0].hour}</b> — لتنشيط أضعف فترة مسجّلة.</p>
+    </div>`;
+  } else {
+    const days = Number(window._inactiveDays || 14);
+    const inactive = inactiveByTier(days);
+    body = `<label>عرض العملاء اللي ما زاروا خلال</label>
+    <select onchange="window._inactiveDays=this.value; render()" style="width:auto;display:inline-block;margin-inline:6px;">
+      <option value="7" ${days==7?'selected':''}>7 أيام</option>
+      <option value="14" ${days==14?'selected':''}>14 يوم</option>
+      <option value="30" ${days==30?'selected':''}>30 يوم</option>
+    </select>
+    ${inactive.length ? inactive.map(c=>`
+      <div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);align-items:flex-start">
+        <div><div><b>${c.name}</b> <span class="pill ${tierClass(c.tier)}">${c.tier}</span> <span class="muted">— آخر زيارة قبل ${daysAgo(c.lastVisit)} يوم</span></div>
+          <div class="muted" style="margin-top:4px">${tierTemplate(c.tier)}</div></div>
+        <button class="btn secondary small" onclick="queueMessage('${c.id}', \`${tierTemplate(c.tier)}\`)">تجهيز للإرسال</button>
+      </div>`).join('') : `<div class="empty">لا يوجد عملاء غير نشطين ضمن هذه الفترة</div>`}`;
+  }
+  const log = [...state.messageLog].reverse();
+  return `
+  <div class="card"><h2>مركز العروض والتواصل مع العملاء</h2>
+    <div class="tabs-sub">
+      <button class="${sub==='slow'?'on':''}" onclick="offersSub='slow'; render()">أضعف الأوقات</button>
+      <button class="${sub==='inactive'?'on':''}" onclick="offersSub='inactive'; render()">عملاء غير نشطين</button>
+    </div>
+    ${body}
+    <div class="note">الرسائل هنا تُجهَّز تلقائياً برسالة مخصصة لكل مستوى بطاقة. الإرسال الفعلي المستمر عبر وايا يحتاج ربط مفتاح API الخاص بحسابكم — بمجرد توفره تتحول هذه القائمة لإرسال تلقائي دون أي خطوة يدوية.</div>
+  </div>
+  <div class="card"><h2>قائمة الرسائل المجهّزة</h2>
+    ${log.length ? `<table><tr><th>التاريخ</th><th>العميل</th><th>الرسالة</th><th>الحالة</th></tr>
+      ${log.map(m=>`<tr><td>${m.date}</td><td>${customerName(m.customerId)}</td><td style="max-width:160px">${m.text}</td><td><span class="pill wait">${m.status}</span></td></tr>`).join('')}
+    </table>` : `<div class="empty">لا توجد رسائل مجهّزة بعد</div>`}
+  </div>`;
+}
+
+function viewBarbers(){
+  const rows = state.barbers;
+  return `<div class="card"><h2>جدول الحلاقين المبسط</h2>
+    <table><tr><th>الحلاق</th><th>أيام الدوام</th><th>ساعات العمل</th><th>الحالة</th></tr>
+      ${rows.map(b=>`<tr><td>${b.name}</td><td>${b.days}</td><td>${b.hours}</td>
+        <td><select onchange="setBarberStatus('${b.id}', this.value)" style="width:auto;padding:4px 8px;margin:0;">
+          <option ${b.status==='متاح'?'selected':''}>متاح</option>
+          <option ${b.status==='إجازة'?'selected':''}>إجازة</option>
+        </select></td></tr>`).join('')}
+    </table>
+    <p class="muted">هذا الجدول تعتمد عليه شاشة الكاشير والحجوزات لعرض الحلاقين المتاحين.</p>
+  </div>`;
+}
+function setBarberStatus(id, status){ const b=state.barbers.find(b=>b.id===id); if(b) b.status=status; saveState(); render(); }
+
+function viewSettings(){
+  const t = state.settings.theme || THEMES[0];
+  const canInstall = !!window.__deferredInstallPrompt;
+  return `
+  <div class="card"><h2>هوية المحل</h2>
+    <label>اسم المحل (يظهر بأعلى التطبيق)</label>
+    <input type="text" id="stShopName" value="${state.settings.shopName}">
+    <label>اسم الحلاق / صاحب المحل (يظهر في الوصف والفواتير مستقبلاً)</label>
+    <input type="text" id="stOwnerName" value="${state.settings.ownerName||''}" placeholder="مثال: أبو فهد">
+    <label>الشعار (إيموجي أو حرف/رمز قصير)</label>
+    <input type="text" id="stLogo" value="${state.settings.logo}" maxlength="4">
+    <div class="grid2">
+      <div><label>رمز العملة</label><input type="text" id="stCurrency" value="${state.settings.currency}" maxlength="6"></div>
+      <div><label>نقطة ولاء لكل (${state.settings.pointsDivisor||10}) ${curr()}</label><input type="number" id="stPointsDivisor" value="${state.settings.pointsDivisor||10}" min="1"></div>
+    </div>
+    <button class="btn secondary" onclick="saveIdentity()">حفظ الهوية والإعدادات</button>
+    ${canInstall ? `<button class="install-btn" style="width:100%;margin-top:10px" onclick="triggerInstall()">⬇️ تثبيت التطبيق على الجهاز</button>` : `<p class="muted" style="margin-top:8px">لتثبيت التطبيق كأيقونة على الأندرويد: افتح قائمة المتصفح (⋮) واختر "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية".</p>`}
+  </div>
+  <div class="card"><h2>ثيم التطبيق (${THEMES.length}+ ثيم حقيقي)</h2>
+    <p class="muted" style="margin-top:-4px">كل ثيم يغيّر الألوان والخط وشكل الأزرار معاً — ويطبَّق تلقائياً على جهاز الكاشير أول ما يتصل بالنت.</p>
+    <div class="theme-grid">
+      ${THEMES.map(th=>`
+        <div class="theme-swatch ${state.settings.themeId===th.id?'active':''}" style="background:${th.surface};border-color:${state.settings.themeId===th.id?th.gold:'transparent'}" onclick="setTheme('${th.id}')">
+          <div class="tsw-bar"><span style="background:${th.bg}"></span><span style="background:${th.gold}"></span><span style="background:${th.accent2}"></span><span style="background:${th.surface2}"></span></div>
+          <div class="tsw-name" style="color:${th.text};font-family:'${th.fontDisplay}'">${th.name}</div>
+        </div>`).join('')}
+    </div>
+    <label style="margin-top:14px">تلوين إضافي مخصص فوق الثيم الحالي (اللون الأساسي فقط)</label>
+    <input type="color" id="stCustomColor" value="${t.gold}" style="height:42px;padding:4px" onchange="setThemeAccent(this.value)">
+  </div>
+  <div class="card"><h2>إدارة الحلاقين (الأسماء والجدول)</h2>
+    <p class="muted" style="margin-top:-4px">غيّر اسم أي حلاق أو أيامه أو ساعاته مباشرة، أو أضف حلاق جديد. التغيير ينزل تلقائياً لجهاز الكاشير.</p>
+    <table><tr><th>الاسم</th><th>أيام الدوام</th><th>ساعات العمل</th><th>نسبة العمولة %</th><th>رقم سري جديد</th><th></th></tr>
+      ${state.barbers.map(b=>`<tr>
+        <td><input type="text" style="margin:0;min-width:90px" value="${b.name}" onchange="updateBarberField('${b.id}','name',this.value)"></td>
+        <td><input type="text" style="margin:0;min-width:110px" value="${b.days}" onchange="updateBarberField('${b.id}','days',this.value)"></td>
+        <td><input type="text" style="margin:0;min-width:120px" value="${b.hours}" onchange="updateBarberField('${b.id}','hours',this.value)"></td>
+        <td><input type="number" min="0" max="100" style="margin:0;min-width:60px" value="${b.commissionPct!==undefined?b.commissionPct:50}" onchange="updateBarberCommission('${b.id}', this.value)"></td>
+        <td><input type="text" style="margin:0;min-width:70px" placeholder="••••" onchange="setBarberPin('${b.id}', this.value)"></td>
+        <td><button class="btn danger small" onclick="removeBarber('${b.id}')">حذف</button></td>
+      </tr>`).join('')}
+    </table>
+    <div class="grid2" style="margin-top:10px">
+      <div><label>اسم الحلاق الجديد</label><input type="text" id="newBarberName" placeholder="مثال: خالد"></div>
+      <div><label>الرقم السري</label><input type="text" id="newBarberPin" placeholder="4 أرقام مثلاً"></div>
+    </div>
+    <div class="grid2">
+      <div><label>أيام الدوام</label><input type="text" id="newBarberDays" placeholder="السبت - الخميس"></div>
+      <div><label>ساعات العمل</label><input type="text" id="newBarberHours" placeholder="10:00 ص - 10:00 م"></div>
+    </div>
+    <label>نسبة عمولة الحلاق الجديد %</label><input type="number" id="newBarberCommission" min="0" max="100" value="50">
+    <button class="btn secondary" onclick="addBarber()">إضافة حلاق جديد</button>
+    <p class="muted">كل حلاق يدخل باسمه ويكتب رقمه السري فقط على جهاز الكاشير، ويشوف حجوزاته اليوم وشاشة تسجيل الزبائن فقط — بدون أي وصول لدخل المحل أو بيانات الحلاقين الآخرين أو العملاء والبطاقات.</p>
+  </div>
+  <div class="card"><h2>الخدمات والأسعار</h2>
+    <table><tr><th>الخدمة</th><th>السعر (${curr()})</th><th></th></tr>
+      ${state.services.map(s=>`<tr>
+        <td><input type="text" style="margin:0" value="${s.name}" onchange="updateServiceName('${s.id}', this.value)"></td>
+        <td><input type="number" style="margin:0" value="${s.price}" onchange="updateServicePrice('${s.id}', this.value)"></td>
+        <td><button class="btn danger small" onclick="removeService('${s.id}')">حذف</button></td>
+      </tr>`).join('')}
+    </table>
+    <div class="grid2" style="margin-top:10px">
+      <div><label>خدمة جديدة</label><input type="text" id="newSvcName" placeholder="اسم الخدمة"></div>
+      <div><label>السعر</label><input type="number" id="newSvcPrice" placeholder="0"></div>
+    </div>
+    <button class="btn secondary" onclick="addService()">إضافة خدمة</button>
+    <p class="muted">أي تعديل هنا ينزل تلقائياً لجهاز الكاشير أول ما يتصل بالنت.</p>
+  </div>
+  <div class="card"><h2>بوت حجوزات واتساب</h2>
+    <label>معرّف رقم واتساب (Phone Number ID من حساب Meta)</label>
+    <input type="text" id="stWaPhoneId" value="${state.settings.whatsapp.phoneNumberId||''}" placeholder="مثال: 123456789012345">
+    <label class="row" style="cursor:pointer">
+      <input type="checkbox" id="stWaWelcome" style="width:auto;margin-left:8px" ${state.settings.whatsapp.welcomeEnabled?'checked':''}>
+      إرسال رسالة ترحيب تلقائية لأول رسالة من عميل جديد
+    </label>
+    <button class="btn secondary" onclick="saveWhatsapp()">حفظ إعدادات واتساب</button>
+    <div class="note">هذا الحقل يخزّن رقم الحساب فقط. مفتاح الوصول السري (Access Token) ما يُدخَل هنا لأسباب أمنية — يُضبط مباشرة على السيرفر المستضيف للبوت (راجع ملف التشغيل المرفق).</div>
+  </div>
+  <div class="card"><h2>كلمة مرور المالك</h2>
+    <label>كلمة مرور جديدة</label>
+    <input type="text" id="newOwnerPass" placeholder="اكتب كلمة مرور جديدة">
+    <button class="btn secondary" onclick="changeOwnerPass()">تحديث كلمة المرور</button>
+  </div>
+  `;
+}
+function saveIdentity(){
+  state.settings.shopName = document.getElementById('stShopName').value.trim() || 'نظام إدارة المحل';
+  state.settings.ownerName = document.getElementById('stOwnerName').value.trim();
+  state.settings.logo = document.getElementById('stLogo').value.trim() || '✂️';
+  state.settings.currency = document.getElementById('stCurrency').value.trim() || 'ر.س';
+  state.settings.pointsDivisor = Number(document.getElementById('stPointsDivisor').value) || 10;
+  saveState(); render();
+  alert('تم حفظ الإعدادات');
+}
+function updateBarberField(id, field, val){
+  const b = state.barbers.find(x=>x.id===id);
+  if(!b) return;
+  val = val.trim();
+  if(!val) return; // لا نسمح بترك الاسم أو الجدول فاضي
+  b[field] = val;
+  saveState(); render();
+}
+function addBarber(){
+  const name = document.getElementById('newBarberName').value.trim();
+  const pin = document.getElementById('newBarberPin').value.trim();
+  const days = document.getElementById('newBarberDays').value.trim() || 'كل الأسبوع';
+  const hours = document.getElementById('newBarberHours').value.trim() || '10:00 ص - 10:00 م';
+  let commissionPct = Number(document.getElementById('newBarberCommission').value);
+  if(isNaN(commissionPct)) commissionPct = 50;
+  commissionPct = Math.min(100, Math.max(0, commissionPct));
+  if(!name){ alert('اكتب اسم الحلاق'); return; }
+  if(!pin){ alert('حدد رقم سري للحلاق'); return; }
+  state.barbers.push({ id:uid(), name, days, hours, status:'متاح', pin, commissionPct });
+  saveState(); ensureHashed(); render();
+}
+function updateBarberCommission(id, val){
+  const b = state.barbers.find(x=>x.id===id);
+  if(!b) return;
+  let pct = Number(val);
+  if(isNaN(pct)) pct = 50;
+  pct = Math.min(100, Math.max(0, pct));
+  b.commissionPct = pct;
+  saveState(); render();
+}
+function removeBarber(id){
+  if(state.barbers.length<=1){ alert('لازم يبقى حلاق واحد على الأقل'); return; }
+  if(!confirm('حذف هذا الحلاق؟ حجوزاته السابقة تبقى محفوظة بالسجل.')) return;
+  state.barbers = state.barbers.filter(b=>b.id!==id);
+  saveState(); render();
+}
+function setTheme(id){
+  const t = THEMES.find(x=>x.id===id) || THEMES[0];
+  state.settings.themeId = id;
+  state.settings.theme = Object.assign({}, t);
+  saveState(); render();
+}
+function setThemeAccent(hex){
+  // لون مخصص إضافي فوق الثيم الحالي — يغيّر اللون الأساسي فقط ويبقي باقي شكل الثيم
+  state.settings.theme = Object.assign({}, state.settings.theme || THEMES[0], { gold: hex });
+  saveState(); render();
+}
+function applyTheme(t){
+  t = Object.assign({}, THEMES[0], t || {});
+  const root = document.documentElement.style;
+  root.setProperty('--bg', t.bg);
+  root.setProperty('--surface', t.surface);
+  root.setProperty('--surface-2', t.surface2);
+  root.setProperty('--line', t.line);
+  root.setProperty('--gold', t.gold);
+  root.setProperty('--accent2', t.accent2);
+  root.setProperty('--silver', t.silver);
+  root.setProperty('--diamond', t.diamond);
+  root.setProperty('--good', t.good);
+  root.setProperty('--bad', t.bad);
+  root.setProperty('--text', t.text);
+  root.setProperty('--muted', t.muted);
+  root.setProperty('--font-display', `'${t.fontDisplay}'`);
+  root.setProperty('--font-body', `'${t.fontBody}'`);
+  root.setProperty('--radius-card', t.radiusCard);
+  root.setProperty('--radius-btn', t.radiusBtn);
+  root.setProperty('--radius-pill', t.radiusPill);
+  root.setProperty('--header-bg', t.headerBg || t.surface);
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if(metaTheme) metaTheme.setAttribute('content', t.bg);
+}
+function updateServiceName(id, val){ const s=state.services.find(s=>s.id===id); if(s) s.name = val.trim()||s.name; saveState(); }
+function updateServicePrice(id, val){ const s=state.services.find(s=>s.id===id); if(s) s.price = Number(val)||0; saveState(); }
+function removeService(id){
+  if(state.services.length<=1){ alert('لازم تبقى خدمة وحدة على الأقل'); return; }
+  state.services = state.services.filter(s=>s.id!==id);
+  saveState(); render();
+}
+function addService(){
+  const name = document.getElementById('newSvcName').value.trim();
+  const price = Number(document.getElementById('newSvcPrice').value)||0;
+  if(!name){ alert('اكتب اسم الخدمة'); return; }
+  state.services.push({id:uid(), name, price});
+  saveState(); render();
+}
+function saveWhatsapp(){
+  state.settings.whatsapp.phoneNumberId = document.getElementById('stWaPhoneId').value.trim();
+  state.settings.whatsapp.welcomeEnabled = document.getElementById('stWaWelcome').checked;
+  saveState();
+  alert('تم حفظ إعدادات واتساب — البوت بيقرأها تلقائياً بأول اتصال.');
+}
+async function changeOwnerPass(){
+  const v = document.getElementById('newOwnerPass').value.trim();
+  if(!v){ alert('اكتب كلمة مرور'); return; }
+  state.settings.ownerPassword = await sha256(v); saveState();
+  document.getElementById('newOwnerPass').value='';
+  alert('تم تحديث كلمة المرور');
+}
+async function setBarberPin(id, val){
+  if(!val) return;
+  const b=state.barbers.find(b=>b.id===id);
+  if(b) b.pin = await sha256(val);
+  saveState();
+}
+
+/* ---------- Barber-restricted views ---------- */
+function viewMyToday(){
+  const today = todayStr();
+  const mine = state.appointments.filter(a=>a.barberId===session.barberId && a.date===today)
+    .sort((a,b)=> a.time < b.time ? -1 : 1);
+  return `<div class="card"><h2>حجوزاتي اليوم</h2>
+    ${mine.length ? `<table><tr><th>الوقت</th><th>العميل</th><th>الخدمة</th><th>الحالة</th><th></th></tr>
+      ${mine.map(a=>`<tr><td>${a.time}</td><td>${customerName(a.customerId)}</td><td>${a.service}</td>
+        <td><span class="pill ${a.status==='مكتمل'?'ok':a.status==='ملغى'?'no':'wait'}">${a.status}</span></td>
+        <td>${a.status==='مؤكد' ? `<button class="btn secondary small" onclick="markMyApptDone('${a.id}')">تم</button>` : ''}</td>
+      </tr>`).join('')}
+    </table>` : `<div class="empty">لا توجد حجوزات لك اليوم</div>`}
+  </div>`;
+}
+function markMyApptDone(id){
+  const a = state.appointments.find(x=>x.id===id && x.barberId===session.barberId);
+  if(a) a.status='مكتمل';
+  saveState(); render();
+}
+function viewMyPOS(){
+  return `
+  <div class="card"><h2>تسجيل زبون جديد</h2>
+    <label>العميل</label>
+    <select id="bposCustomer" onchange="toggleBarberNewCustomer()">${custOptions()}</select>
+    <div id="bposNewCustomer" style="display:none">
+      <div class="grid2">
+        <div><label>اسم العميل الجديد</label><input type="text" id="bposNewName"></div>
+        <div><label>جوال العميل</label><input type="text" id="bposNewPhone"></div>
+      </div>
+    </div>
+    <label>الخدمة</label>
+    <select id="bposService">${serviceOptionsHtml(false)}</select>
+    <button class="btn" onclick="barberCompleteSale()">تسجيل الزيارة</button>
+    <p class="muted">يكفي اختيار الخدمة — التسعير والحسابات المالية تُدار تلقائياً من طرف الإدارة.</p>
+  </div>
+  <div class="card"><h2>زبائني اليوم</h2>
+    ${(()=>{ const mine = state.appointments.filter(a=>a.barberId===session.barberId && a.date===todayStr() && a.status==='مكتمل');
+      return mine.length ? `<table><tr><th>الوقت</th><th>العميل</th><th>الخدمة</th></tr>
+        ${mine.map(a=>`<tr><td>${a.time}</td><td>${customerName(a.customerId)}</td><td>${a.service}</td></tr>`).join('')}
+      </table>` : `<div class="empty">لم تُسجَّل زيارات اليوم بعد</div>`; })()}
+  </div>`;
+}
+function toggleBarberNewCustomer(){
+  const v = document.getElementById('bposCustomer').value;
+  document.getElementById('bposNewCustomer').style.display = v ? 'none' : 'block';
+}
+function barberCompleteSale(){
+  let customerId = document.getElementById('bposCustomer').value;
+  const svcName = document.getElementById('bposService').value;
+  const svc = state.services.find(s=>s.name===svcName) || state.services[0];
+  if(!customerId){
+    const name = document.getElementById('bposNewName').value.trim();
+    const phone = document.getElementById('bposNewPhone').value.trim();
+    if(!name){ alert('أدخل اسم العميل'); return; }
+    const c = {id:uid(), name, phone, points:0, visits:0, totalSpend:0, tier:'فضية', lastVisit:todayStr()};
+    state.customers.push(c); markOutbox('customer', c); customerId = c.id;
+  }
+  registerVisit(customerId, session.barberId, svc.name, svc.price);
+  render(); alert('تم تسجيل الزيارة بنجاح');
+}
+
+/* ---------- Render ---------- */
+function render(){
+  applyTheme(state.settings.theme);
+  if(!session.role){ renderLogin(); return; }
+  const tabs = session.role==='owner' ? orderTabsByLayout(OWNER_TABS) : BARBER_TABS;
+  const whoLabel = session.role==='owner' ? 'المالك' : barberName(session.barberId);
+  let mainHtml = '';
+  if(session.role==='owner'){
+    if(active==='dashboard') mainHtml = viewDashboard();
+    else if(active==='pos') mainHtml = viewPOS();
+    else if(active==='appointments') mainHtml = viewAppointments();
+    else if(active==='customers') mainHtml = viewCustomers();
+    else if(active==='tiers') mainHtml = viewTiers();
+    else if(active==='barbers_perf') mainHtml = viewBarbersPerf();
+    else if(active==='finance') mainHtml = viewFinance();
+    else if(active==='offers') mainHtml = viewOffers();
+    else if(active==='barbers') mainHtml = viewBarbers();
+    else if(active==='settings') mainHtml = viewSettings();
+    else mainHtml = viewDashboard();
+  } else {
+    if(active==='my_pos') mainHtml = viewMyPOS();
+    else mainHtml = viewMyToday();
+  }
+  const pending = state.outbox ? state.outbox.length : 0;
+  const syncLabel = !navigator.onLine ? `🟠 بدون إنترنت — يحفظ محلياً${pending?` (${pending} بالانتظار)`:''}`
+    : syncStatus==='online' ? (pending? `🟡 يرفع ${pending} تقرير...` : '🟢 متصل — كل التقارير وصلت')
+    : syncStatus==='offline' ? `🟠 تعذّر الاتصال بالخادم${pending?` (${pending} بالانتظار)`:''}` : '⏳ يتصل...';
+  const syncBadge = FIREBASE_CONFIG ? `<div class="muted" style="font-size:10.5px;margin-top:2px">${syncLabel}</div>` : '';
+  const installBadge = window.__deferredInstallPrompt ? `<button class="install-btn" onclick="triggerInstall()">⬇️ تثبيت التطبيق</button>` : '';
+  const shopTitle = `${state.settings.logo||'✂️'} ${state.settings.shopName||'نظام إدارة المحل'}`;
+  document.getElementById('app').innerHTML = `
+    <header data-align="${getLayout().headerAlign}">
+      <div><h1>${shopTitle}${DEVICE_MODE==='cashier'?' — كاشير':''}</h1><p>${session.role==='owner' ? 'الكاشير · الحلاقين · الحجوزات · البطاقات' : 'شاشة الحلاق المقيّدة'}</p>${syncBadge}${installBadge}</div>
+      <div class="who"><b>${whoLabel}</b><button class="logout" onclick="logout()">تسجيل خروج</button></div>
+    </header>
+    <nav id="nav">${tabs.map(t=>`<button class="${t.id===active?'active':''}" onclick="setTab('${t.id}')">${t.label}</button>`).join('')}</nav>
+    <main id="main">${mainHtml}</main>
+    <footer>${session.role==='owner' ? 'بياناتك محفوظة على جهازك. ربط الإرسال الحقيقي عبر وايا يحتاج مفتاح API من حسابكم.' : ''}</footer>
+  `;
+}
+function setTab(id){ active = id; render(); }
+
+loadState();
+</script>
+</body>
+</html>

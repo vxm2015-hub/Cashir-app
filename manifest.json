@@ -1,0 +1,41 @@
+{
+  "id": "/",
+  "name": "كاشير المحل",
+  "short_name": "كاشير",
+  "description": "شاشة الكاشير الخاصة بالحلاقين لتسجيل الزيارات ومتابعة حجوزات اليوم — يعمل بدون إنترنت.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "categories": ["business", "productivity"],
+  "background_color": "#14120E",
+  "theme_color": "#14120E",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' fill='%2314120E'/%3E%3Ctext x='96' y='130' font-size='110' text-anchor='middle' fill='%23C7943F'%3E%D9%83%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%2314120E'/%3E%3Ctext x='256' y='340' font-size='290' text-anchor='middle' fill='%23C7943F'%3E%D9%83%3C/text%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' fill='%2314120E'/%3E%3Ctext x='96' y='118' font-size='80' text-anchor='middle' fill='%23C7943F'%3E%D9%83%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%2314120E'/%3E%3Ctext x='256' y='310' font-size='210' text-anchor='middle' fill='%23C7943F'%3E%D9%83%3C/text%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
